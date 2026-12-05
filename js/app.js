@@ -1,15 +1,29 @@
 /* =========================================
    ONLYSMITH
    APP.JS — MAIN WEBSITE + FIREBASE GALLERY
+   PERSISTENT LIKES, FOLLOWERS & PROFILE VIEWS
 ========================================= */
 
-import { db } from "./firebase.js";
+import {
+    auth,
+    authReady,
+    db
+} from "./firebase.js";
+
+import {
+    signInAnonymously
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 import {
     collection,
     getDocs,
     query,
-    where
+    where,
+    doc,
+    getDoc,
+    setDoc,
+    deleteDoc,
+    serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 
@@ -37,7 +51,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     if (ageConfirm) {
-
         ageConfirm.addEventListener("click", function () {
 
             try {
@@ -54,11 +67,9 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
         });
-
     }
 
     if (ageExit) {
-
         ageExit.addEventListener("click", function () {
 
             if (!ageOverlay) return;
@@ -82,7 +93,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 });
 
         });
-
     }
 
 
@@ -114,53 +124,11 @@ document.addEventListener("DOMContentLoaded", function () {
             });
 
         });
-
     }
 
 
     /* =====================================
-       3. FOLLOW BUTTON
-    ===================================== */
-
-    const followBtn = document.getElementById("follow-btn");
-    const followersCount = document.getElementById("followers-count");
-
-    let isFollowing = false;
-
-    if (followBtn && followersCount) {
-
-        let followerNumber =
-            Number(followersCount.textContent) || 0;
-
-        followBtn.addEventListener("click", function () {
-
-            isFollowing = !isFollowing;
-
-            if (isFollowing) {
-
-                followerNumber++;
-
-                followBtn.textContent = "✓ Following";
-                followBtn.style.background = "#252a35";
-
-            } else {
-
-                followerNumber = Math.max(0, followerNumber - 1);
-
-                followBtn.textContent = "♡ Follow";
-                followBtn.style.background = "#268cff";
-
-            }
-
-            followersCount.textContent = followerNumber;
-
-        });
-
-    }
-
-
-    /* =====================================
-       4. SHARE PROFILE
+       3. SHARE PROFILE
     ===================================== */
 
     const shareBtn = document.getElementById("share-btn");
@@ -195,7 +163,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 } else {
 
-                    alert("Please copy the website address from your browser.");
+                    alert(
+                        "Please copy the website address from your browser."
+                    );
 
                 }
 
@@ -206,12 +176,11 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
         });
-
     }
 
 
     /* =====================================
-       5. BIOGRAPHY SHOW MORE / LESS
+       4. BIOGRAPHY SHOW MORE / LESS
     ===================================== */
 
     const creatorBio = document.getElementById("creator-bio");
@@ -252,47 +221,379 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
 
             });
-
         }
-
     }
 
 
     /* =====================================
-       6. PROFILE PAGE VIEWS
+       5. FIREBASE ANONYMOUS AUTHENTICATION
     ===================================== */
 
-    const profileViews = document.getElementById("profile-views");
+    async function getVisitor() {
 
-    if (profileViews) {
+        await authReady;
+
+        if (auth.currentUser) {
+            return auth.currentUser;
+        }
+
+        const result = await signInAnonymously(auth);
+
+        return result.user;
+    }
+
+
+    /* =====================================
+       6. CREATOR INTERACTION ELEMENTS
+    ===================================== */
+
+    const followBtn = document.getElementById("follow-btn");
+
+    const followersCount =
+        document.getElementById("followers-count");
+
+    const likesCount =
+        document.getElementById("likes-count");
+
+    const profileViews =
+        document.getElementById("profile-views");
+
+
+    /* =====================================
+       7. COUNT HELPERS
+    ===================================== */
+
+    function readStartingCount(element) {
+
+        if (!element) return 0;
+
+        const value = element.textContent
+            .replace(/,/g, "")
+            .replace(/[^\d]/g, "");
+
+        return Number(value) || 0;
+    }
+
+    const startingLikes = readStartingCount(likesCount);
+    const startingFollowers = readStartingCount(followersCount);
+    const startingViews = readStartingCount(profileViews);
+
+
+    function displayCount(element, value) {
+
+        if (!element) return;
+
+        element.textContent =
+            Math.max(0, value).toLocaleString("en-US");
+    }
+
+
+    /* =====================================
+       8. PERSISTENT CREATOR LIKES
+    ===================================== */
+
+    let isLiked = false;
+    let likeBusy = false;
+
+    function updateLikeButton() {
+
+        if (!likesCount) return;
+
+        displayCount(
+            likesCount,
+            startingLikes + (isLiked ? 1 : 0)
+        );
+
+    }
+
+    async function initializeLikes(user) {
+
+        if (!likesCount) return;
 
         try {
 
-            const storedViews =
-                Number(
-                    sessionStorage.getItem("onlysmith_profile_views")
-                ) || 0;
-
-            const newViews = storedViews + 1;
-
-            sessionStorage.setItem(
-                "onlysmith_profile_views",
-                String(newViews)
+            const likeRef = doc(
+                db,
+                "creatorLikes",
+                user.uid
             );
 
-            profileViews.textContent = newViews;
+            const likeSnapshot = await getDoc(likeRef);
+
+            isLiked = likeSnapshot.exists();
+
+            updateLikeButton();
 
         } catch (error) {
 
-            console.warn("Could not update profile views.");
+            console.error("Unable to load like status:", error);
 
         }
+    }
 
+
+    if (likesCount) {
+
+        const likeButton = document.getElementById("like-btn");
+
+        if (likeButton) {
+
+            likeButton.addEventListener("click", async function () {
+
+                if (likeBusy) return;
+
+                likeBusy = true;
+                likeButton.disabled = true;
+
+                try {
+
+                    const user = await getVisitor();
+
+                    const likeRef = doc(
+                        db,
+                        "creatorLikes",
+                        user.uid
+                    );
+
+                    const existingLike = await getDoc(likeRef);
+
+                    if (existingLike.exists()) {
+
+                        await deleteDoc(likeRef);
+
+                        isLiked = false;
+
+                    } else {
+
+                        await setDoc(likeRef, {
+                            createdAt: serverTimestamp()
+                        });
+
+                        isLiked = true;
+
+                    }
+
+                    updateLikeButton();
+
+                    likeButton.textContent =
+                        isLiked ? "♥ Liked" : "♡ Like";
+
+                } catch (error) {
+
+                    console.error("Like error:", error);
+
+                    alert(
+                        "Unable to update your like. Please try again."
+                    );
+
+                } finally {
+
+                    likeBusy = false;
+                    likeButton.disabled = false;
+
+                }
+
+            });
+        }
     }
 
 
     /* =====================================
-       7. GALLERY ELEMENTS
+       9. PERSISTENT FOLLOWERS
+    ===================================== */
+
+    let isFollowing = false;
+    let followBusy = false;
+
+    function updateFollowButton() {
+
+        if (followBtn) {
+
+            followBtn.textContent =
+                isFollowing ? "✓ Following" : "♡ Follow";
+
+            followBtn.style.background =
+                isFollowing ? "#252a35" : "#268cff";
+
+        }
+
+        displayCount(
+            followersCount,
+            startingFollowers + (isFollowing ? 1 : 0)
+        );
+
+    }
+
+    async function initializeFollow(user) {
+
+        if (!followBtn || !followersCount) return;
+
+        try {
+
+            const followRef = doc(
+                db,
+                "creatorFollowers",
+                user.uid
+            );
+
+            const followSnapshot = await getDoc(followRef);
+
+            isFollowing = followSnapshot.exists();
+
+            updateFollowButton();
+
+        } catch (error) {
+
+            console.error("Unable to load follow status:", error);
+
+        }
+    }
+
+
+    if (followBtn && followersCount) {
+
+        followBtn.addEventListener("click", async function () {
+
+            if (followBusy) return;
+
+            followBusy = true;
+            followBtn.disabled = true;
+
+            try {
+
+                const user = await getVisitor();
+
+                const followRef = doc(
+                    db,
+                    "creatorFollowers",
+                    user.uid
+                );
+
+                const existingFollow = await getDoc(followRef);
+
+                if (existingFollow.exists()) {
+
+                    await deleteDoc(followRef);
+
+                    isFollowing = false;
+
+                } else {
+
+                    await setDoc(followRef, {
+                        createdAt: serverTimestamp()
+                    });
+
+                    isFollowing = true;
+
+                }
+
+                updateFollowButton();
+
+            } catch (error) {
+
+                console.error("Follow error:", error);
+
+                alert(
+                    "Unable to update your follow status. Please try again."
+                );
+
+            } finally {
+
+                followBusy = false;
+                followBtn.disabled = false;
+
+            }
+
+        });
+    }
+
+
+    /* =====================================
+       10. PERSISTENT PROFILE VIEWS
+    ===================================== */
+
+    async function initializeProfileViews(user) {
+
+        if (!profileViews) return;
+
+        try {
+
+            const viewRef = doc(
+                db,
+                "creatorViews",
+                user.uid
+            );
+
+            const viewSnapshot = await getDoc(viewRef);
+
+            if (!viewSnapshot.exists()) {
+
+                await setDoc(viewRef, {
+                    createdAt: serverTimestamp()
+                });
+
+                displayCount(
+                    profileViews,
+                    startingViews + 1
+                );
+
+            } else {
+
+                displayCount(
+                    profileViews,
+                    startingViews + 1
+                );
+
+            }
+
+        } catch (error) {
+
+            console.error("Profile view error:", error);
+
+            displayCount(
+                profileViews,
+                startingViews
+            );
+
+        }
+    }
+
+
+    /* =====================================
+       11. INITIALIZE VISITOR INTERACTIONS
+    ===================================== */
+
+    async function initializeCreatorInteractions() {
+
+        try {
+
+            const user = await getVisitor();
+
+            await Promise.all([
+                initializeLikes(user),
+                initializeFollow(user),
+                initializeProfileViews(user)
+            ]);
+
+            console.log(
+                "ONLYSMITH creator interactions initialized."
+            );
+
+        } catch (error) {
+
+            console.error(
+                "Creator interaction initialization failed:",
+                error
+            );
+
+        }
+    }
+
+    initializeCreatorInteractions();
+
+
+    /* =====================================
+       12. GALLERY ELEMENTS
     ===================================== */
 
     const photoGallery =
@@ -309,7 +610,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =====================================
-       8. GALLERY HELPERS
+       13. GALLERY HELPERS
     ===================================== */
 
     function showGalleryMessage(container, message) {
@@ -358,7 +659,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =====================================
-       9. LOAD PUBLIC FREE PHOTOS
+       14. LOAD PUBLIC FREE PHOTOS
     ===================================== */
 
     async function loadPublicPhotos() {
@@ -392,7 +693,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
             photoGallery.replaceChildren();
 
-            // Homepage displays up to 4 free photos.
             const latestPhotos = photos.slice(0, 4);
 
             if (photoCount) {
@@ -466,7 +766,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =====================================
-       10. LOAD PUBLIC FREE VIDEOS
+       15. LOAD PUBLIC FREE VIDEOS
     ===================================== */
 
     async function loadPublicVideos() {
@@ -500,7 +800,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
             videoGallery.replaceChildren();
 
-            // Homepage displays up to 4 free videos.
             const latestVideos = videos.slice(0, 4);
 
             if (videoCount) {
@@ -584,7 +883,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =====================================
-       11. INITIALIZE FIREBASE GALLERIES
+       16. INITIALIZE FIREBASE GALLERIES
     ===================================== */
 
     async function initializePublicGalleries() {
@@ -594,7 +893,9 @@ document.addEventListener("DOMContentLoaded", function () {
             loadPublicVideos()
         ]);
 
-        console.log("ONLYSMITH public galleries initialized.");
+        console.log(
+            "ONLYSMITH public galleries initialized."
+        );
 
     }
 
@@ -602,12 +903,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =====================================
-       12. WEBSITE INITIALIZATION
+       17. WEBSITE INITIALIZATION
     ===================================== */
 
-    console.log("ONLYSMITH website initialized successfully.");
+    console.log(
+        "ONLYSMITH website initialized successfully."
+    );
 
 });
-
-
-
