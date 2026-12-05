@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Membership Payment | ONLYSMITH</title>
+
+    <meta
+        name="description"
+        content="Activate your ONLYSMITH monthly premium membership."
+    >
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/membership-payment.css">
+</head>
+
+<body class="membership-payment-page">
+
+    <!-- HEADER -->
+    <header class="site-header">
+        <div class="header-container">
+
+            <a href="index.html" class="logo">
+                ONLY<span>SMITH</span>
+            </a>
+
+            <nav class="main-nav">
+                <a href="index.html">Home</a>
+                <a href="photos.html">Photos</a>
+                <a href="videos.html">Videos</a>
+                <a href="membership.html">Membership</a>
+            </nav>
+
+            <a href="membership.html" class="header-button">
+                Back to Membership
+            </a>
+
+        </div>
+    </header>
+
+
+    <!-- PAGE HERO -->
+    <section class="membership-payment-hero">
+
+        <div class="payment-hero-content">
+
+            <span class="payment-label">
+                ONLYSMITH PREMIUM
+            </span>
+
+            <h1>Complete Your Membership</h1>
+
+            <p>
+                Submit your Bitcoin payment details below.
+                Your premium access will begin after verification.
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <!-- PAYMENT SECTION -->
+    <main class="membership-payment-section">
+
+        <div class="membership-payment-container">
+
+            <!-- MEMBERSHIP SUMMARY -->
+            <aside class="membership-summary">
+
+                <div class="summary-top">
+                    <span class="summary-label">
+                        YOUR SELECTED PLAN
+                    </span>
+
+                    <h2>Monthly Membership</h2>
+
+                    <p>
+                        Enjoy exclusive access to all premium
+                        photos and videos.
+                    </p>
+                </div>
+
+                <div class="summary-price">
+                    <span class="price-amount" id="membership-price">
+                        $29.99
+                    </span>
+
+                    <span class="price-period">
+                        / 30 days
+                    </span>
+                </div>
+
+                <div class="summary-divider"></div>
+
+                <ul class="membership-benefits">
+
+                    <li>
+                        <span>✓</span>
+                        All premium photos
+                    </li>
+
+                    <li>
+                        <span>✓</span>
+                        All premium videos
+                    </li>
+
+                    <li>
+                        <span>✓</span>
+                        Access for 30 days
+                    </li>
+
+                    <li>
+                        <span>✓</span>
+                        No per-item unlock codes
+                    </li>
+
+                    <li>
+                        <span>✓</span>
+                        Access ends automatically
+                    </li>
+
+                </ul>
+
+                <div class="summary-note">
+                    <strong>Important:</strong>
+                    Your 30-day membership starts after your
+                    payment has been verified and approved.
+                </div>
+
+            </aside>
+
+
+            <!-- PAYMENT FORM -->
+            <section class="membership-payment-card">
+
+                <div class="payment-card-heading">
+
+                    <span class="step-label">
+                        PAYMENT INFORMATION
+                    </span>
+
+                    <h2>Submit Your Payment</h2>
+
+                    <p>
+                        Complete your Bitcoin transfer, then provide
+                        the details requested below.
+                    </p>
+
+                </div>
+
+
+                <!-- BITCOIN INSTRUCTIONS -->
+                <div class="bitcoin-instructions">
+
+                    <div class="bitcoin-heading">
+                        <span class="bitcoin-icon">₿</span>
+
+                        <div>
+                            <h3>Bitcoin Payment</h3>
+                            <p>Send the exact membership amount.</p>
+                        </div>
+                    </div>
+
+                    <label for="btc-wallet">
+                        Bitcoin wallet address
+                    </label>
+
+                    <div class="wallet-copy-row">
+
+                        <input
+                            type="text"
+                            id="btc-wallet"
+                            value="bc1qhr8skx7t7xsfu76caewcae68af8g396kn2xtyy"
+                            readonly
+                        >
+
+                        <button
+                            type="button"
+                            id="copy-wallet"
+                            class="copy-wallet-button"
+                        >
+                            Copy
+                        </button>
+
+                    </div>
+
+                    <p class="wallet-warning">
+                        Only send Bitcoin (BTC) to this address.
+                        Do not send other cryptocurrencies.
+                    </p>
+
+                </div>
+
+
+                <!-- FORM -->
+                <form id="membership-payment-form">
+
+                    <div class="form-group">
+
+                        <label for="customer-email">
+                            Email Address
+                        </label>
+
+                        <input
+                            type="email"
+                            id="customer-email"
+                            name="email"
+                            placeholder="Enter your email address"
+                            autocomplete="email"
+                            required
+                        >
+
+                        <small>
+                            Your membership approval will be associated
+                            with this email address.
+                        </small>
+
+                    </div>
+
+
+                    <div class="form-group">
+
+                        <label for="payment-txid">
+                            Bitcoin Transaction ID (TXID)
+                        </label>
+
+                        <textarea
+                            id="payment-txid"
+                            name="txid"
+                            rows="4"
+                            placeholder="Paste your Bitcoin transaction ID here"
+                            required
+                        ></textarea>
+
+                        <small>
+                            You can find your TXID in your Bitcoin
+                            wallet's transaction history.
+                        </small>
+
+                    </div>
+
+
+                    <div class="payment-confirmation">
+
+                        <label class="confirmation-label">
+
+                            <input
+                                type="checkbox"
+                                id="payment-confirmation"
+                                required
+                            >
+
+                            <span>
+                                I confirm that I have sent the Bitcoin
+                                payment to the wallet address shown above.
+                            </span>
+
+                        </label>
+
+                    </div>
+
+
+                    <button
+                        type="submit"
+                        id="submit-membership-payment"
+                        class="submit-membership-button"
+                    >
+                        Submit Payment Details
+                    </button>
+
+
+                    <div
+                        id="membership-payment-message"
+                        class="membership-payment-message"
+                        role="status"
+                        aria-live="polite"
+                    ></div>
+
+                </form>
+
+
+                <!-- VERIFICATION NOTICE -->
+                <div class="verification-notice">
+
+                    <h3>Payment Verification</h3>
+
+                    <p>
+                        Your submission will be reviewed by the
+                        ONLYSMITH admin. Access is not activated
+                        immediately after submitting this form.
+                    </p>
+
+                    <p>
+                        Once your Bitcoin transaction is verified,
+                        your 30-day premium membership will be activated.
+                    </p>
+
+                </div>
+
+
+                <!-- ALTERNATIVE PAYMENT -->
+                <div class="alternative-payment">
+
+                    <h3>Need Another Payment Option?</h3>
+
+                    <p>
+                        If you do not have Bitcoin, contact ONLYSMITH
+                        directly to discuss available alternatives.
+                    </p>
+
+                    <a
+                        href="https://wa.me/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="alternative-payment-link"
+                    >
+                        Contact Support
+                    </a>
+
+                </div>
+
+            </section>
+
+        </div>
+
+    </main>
+
+
+    <!-- FOOTER -->
+    <footer class="site-footer">
+
+        <p>
+            &copy; <span id="membership-payment-year"></span>
+            ONLYSMITH. All rights reserved.
+        </p>
+
+    </footer>
+
+
+    <script>
+        document.getElementById("membership-payment-year").textContent =
+            new Date().getFullYear();
+    </script>
+
+    <script type="module" src="js/membership-payment.js"></script>
+
+</body>
+</html>
