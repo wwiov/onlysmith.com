@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -15,23 +14,18 @@
 
     <meta name="theme-color" content="#111111">
 
-    <!-- GOOGLE FONTS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-    <!-- MAIN STYLESHEETS -->
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/photos.css">
 
-    <!-- PHOTO GALLERY JAVASCRIPT -->
     <script type="module" src="js/photos.js"></script>
 </head>
 
 <body class="photos-page">
 
-    <!-- =====================================
-         HEADER
-    ====================================== -->
+    <!-- HEADER -->
 
     <header class="site-header">
 
@@ -50,11 +44,8 @@
                 </a>
 
                 <a href="videos.html">Videos</a>
-
                 <a href="live.html">Live</a>
-
                 <a href="chat.html">Chat</a>
-
                 <a href="membership.html">Membership</a>
 
             </nav>
@@ -68,9 +59,7 @@
     </header>
 
 
-    <!-- =====================================
-         PAGE HERO
-    ====================================== -->
+    <!-- PAGE HERO -->
 
     <section class="photos-hero">
 
@@ -98,9 +87,7 @@
     </section>
 
 
-    <!-- =====================================
-         GALLERY INTRODUCTION
-    ====================================== -->
+    <!-- GALLERY INTRODUCTION -->
 
     <section class="photos-intro">
 
@@ -130,16 +117,68 @@
     </section>
 
 
-    <!-- =====================================
-         PHOTO GALLERY
-    ====================================== -->
+    <!-- SHARED CREATOR ENGAGEMENT -->
+
+    <section class="profile-section photos-engagement">
+
+        <div class="profile-heading">
+
+            <div class="profile-name">
+                <h2>ONLYSMITH</h2>
+                <p>@ONLYSMITH</p>
+            </div>
+
+            <div class="profile-actions">
+
+                <button
+                    class="follow-btn"
+                    id="follow-btn"
+                    type="button"
+                    aria-pressed="false"
+                >
+                    ♡ Follow
+                </button>
+
+                <button
+                    id="like-btn"
+                    type="button"
+                    aria-pressed="false"
+                >
+                    ♡ Like
+                </button>
+
+            </div>
+
+        </div>
+
+        <div class="profile-stats">
+
+            <div>
+                <strong id="likes-count">0</strong>
+                <span>Likes</span>
+            </div>
+
+            <div>
+                <strong id="followers-count">0</strong>
+                <span>Followers</span>
+            </div>
+
+            <div>
+                <strong id="profile-views">0</strong>
+                <span>Views</span>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- PHOTO GALLERY -->
 
     <section
         class="photos-gallery-section"
         id="photo-gallery"
     >
-
-        <!-- PHOTO FILTERS -->
 
         <div
             class="photos-filter-bar"
@@ -177,8 +216,6 @@
         </div>
 
 
-        <!-- PHOTO GRID -->
-
         <div
             class="photos-grid"
             id="photos-grid"
@@ -192,8 +229,6 @@
 
         </div>
 
-
-        <!-- EMPTY STATE -->
 
         <div
             class="photos-empty"
@@ -212,9 +247,7 @@
     </section>
 
 
-    <!-- =====================================
-         PREMIUM MEMBERSHIP PROMOTION
-    ====================================== -->
+    <!-- PREMIUM MEMBERSHIP PROMOTION -->
 
     <section class="photos-premium-section">
 
@@ -240,9 +273,7 @@
     </section>
 
 
-    <!-- =====================================
-         PHOTO VIEWER
-    ====================================== -->
+    <!-- PHOTO VIEWER -->
 
     <div
         class="photo-viewer"
@@ -273,9 +304,7 @@
     </div>
 
 
-    <!-- =====================================
-         FOOTER
-    ====================================== -->
+    <!-- FOOTER -->
 
     <footer class="photos-footer">
 
@@ -290,20 +319,6 @@
 
     </footer>
 
-
-    <!-- =====================================
-         FOOTER YEAR
-    ====================================== -->
-
-    <script>
-        const yearElement = document.getElementById("photos-year");
-
-        if (yearElement) {
-            yearElement.textContent = new Date().getFullYear();
-        }
-    </script>
-
 </body>
 </html>
-
 
