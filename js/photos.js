@@ -1,9 +1,19 @@
 /* =========================================
    ONLYSMITH
    PHOTOS.JS — FREE + PREMIUM GALLERY
+   SHARED LIKE, FOLLOW & VIEWS
+   Firebase + Cloudflare Worker + D1
 ========================================= */
 
-import { db } from "./firebase.js";
+import {
+    auth,
+    authReady,
+    productionDb
+} from "./firebase.js";
+
+import {
+    signInAnonymously
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 import {
     collection,
@@ -32,6 +42,14 @@ const photoViewerClose = document.getElementById("photo-viewer-close");
 
 const photosYear = document.getElementById("photos-year");
 
+// Shared engagement elements
+const likeButton = document.getElementById("like-btn");
+const followButton = document.getElementById("follow-btn");
+
+const likesCount = document.getElementById("likes-count");
+const followersCount = document.getElementById("followers-count");
+const profileViews = document.getElementById("profile-views");
+
 
 /* =========================================
    2. SETTINGS
@@ -40,10 +58,15 @@ const photosYear = document.getElementById("photos-year");
 const FREE_PHOTO_LIMIT = 3;
 const PREMIUM_PREVIEW_LIMIT = 10;
 
+const WORKER_URL =
+    "https://onlysmith-secure-media.servicescompany456.workers.dev";
+
 let freePhotos = [];
 let premiumPreviews = [];
 
 let currentFilter = "all";
+
+let visitorPromise = null;
 
 
 /* =========================================
@@ -56,7 +79,307 @@ if (photosYear) {
 
 
 /* =========================================
-   4. CREATE ELEMENT
+   4. FIREBASE VISITOR
+========================================= */
+
+async function getVisitor() {
+
+    if (!visitorPromise) {
+
+        visitorPromise = (async () => {
+
+            await authReady;
+
+            if (auth.currentUser) {
+                return auth.currentUser;
+            }
+
+            const result = await signInAnonymously(auth);
+
+            return result.user;
+
+        })();
+
+    }
+
+    return visitorPromise;
+}
+
+
+/* =========================================
+   5. CLOUDFLARE WORKER REQUEST
+========================================= */
+
+async function workerRequest(path, options = {}) {
+
+    const visitor = await getVisitor();
+
+    const token = await visitor.getIdToken();
+
+    const response = await fetch(
+        `${WORKER_URL}${path}`,
+        {
+            method: options.method || "GET",
+
+            headers: {
+                "Authorization": `Bearer ${token}`,
+                ...(options.body ? {
+                    "Content-Type": "application/json"
+                } : {})
+            },
+
+            ...(options.body ? {
+                body: JSON.stringify(options.body)
+            } : {})
+        }
+    );
+
+    let data;
+
+    try {
+        data = await response.json();
+    } catch {
+        throw new Error("The server returned an invalid response.");
+    }
+
+    if (!response.ok || data.success !== true) {
+
+        throw new Error(
+            data.message || `Request failed: ${response.status}`
+        );
+
+    }
+
+    return data;
+}
+
+
+/* =========================================
+   6. REFRESH SHARED STATISTICS
+========================================= */
+
+async function refreshGlobalStats() {
+
+    const data = await workerRequest("/creator/stats");
+
+    if (likesCount) {
+        likesCount.textContent = data.stats.likes;
+    }
+
+    if (followersCount) {
+        followersCount.textContent = data.stats.followers;
+    }
+
+    if (profileViews) {
+        profileViews.textContent = data.stats.views;
+    }
+
+    // Restore this visitor's existing Like state.
+    if (likeButton) {
+
+        const isLiked = data.visitor.isLiked === true;
+
+        likeButton.textContent = isLiked
+            ? "♥ Liked"
+            : "♡ Like";
+
+        likeButton.classList.toggle("active", isLiked);
+
+        likeButton.setAttribute(
+            "aria-pressed",
+            String(isLiked)
+        );
+    }
+
+    // Restore this visitor's existing Follow state.
+    if (followButton) {
+
+        const isFollowing = data.visitor.isFollowing === true;
+
+        followButton.textContent = isFollowing
+            ? "♥ Following"
+            : "♡ Follow";
+
+        followButton.classList.toggle("active", isFollowing);
+
+        followButton.setAttribute(
+            "aria-pressed",
+            String(isFollowing)
+        );
+    }
+
+    return data;
+}
+
+
+/* =========================================
+   7. LIKE BUTTON
+========================================= */
+
+async function initializeLikes() {
+
+    if (!likeButton) return;
+
+    try {
+
+        await refreshGlobalStats();
+
+        likeButton.addEventListener("click", async () => {
+
+            if (likeButton.disabled) return;
+
+            likeButton.disabled = true;
+
+            try {
+
+                const currentState =
+                    likeButton.getAttribute("aria-pressed") === "true";
+
+                const nextState = !currentState;
+
+                await workerRequest(
+                    "/creator/like",
+                    {
+                        method: "POST",
+                        body: {
+                            active: nextState
+                        }
+                    }
+                );
+
+                await refreshGlobalStats();
+
+            } catch (error) {
+
+                console.error(
+                    "ONLYSMITH Like error:",
+                    error
+                );
+
+                alert(
+                    "Unable to update your Like. Please try again."
+                );
+
+            } finally {
+
+                likeButton.disabled = false;
+
+            }
+
+        });
+
+    } catch (error) {
+
+        console.error(
+            "ONLYSMITH Like initialization error:",
+            error
+        );
+
+    }
+}
+
+
+/* =========================================
+   8. FOLLOW BUTTON
+========================================= */
+
+async function initializeFollow() {
+
+    if (!followButton) return;
+
+    try {
+
+        await refreshGlobalStats();
+
+        followButton.addEventListener("click", async () => {
+
+            if (followButton.disabled) return;
+
+            followButton.disabled = true;
+
+            try {
+
+                const currentState =
+                    followButton.getAttribute("aria-pressed") === "true";
+
+                const nextState = !currentState;
+
+                await workerRequest(
+                    "/creator/follow",
+                    {
+                        method: "POST",
+                        body: {
+                            active: nextState
+                        }
+                    }
+                );
+
+                await refreshGlobalStats();
+
+            } catch (error) {
+
+                console.error(
+                    "ONLYSMITH Follow error:",
+                    error
+                );
+
+                alert(
+                    "Unable to update your Follow. Please try again."
+                );
+
+            } finally {
+
+                followButton.disabled = false;
+
+            }
+
+        });
+
+    } catch (error) {
+
+        console.error(
+            "ONLYSMITH Follow initialization error:",
+            error
+        );
+
+    }
+}
+
+
+/* =========================================
+   9. PROFILE VIEWS
+========================================= */
+
+async function initializeProfileViews() {
+
+    try {
+
+        await workerRequest(
+            "/creator/view",
+            {
+                method: "POST"
+            }
+        );
+
+        await refreshGlobalStats();
+
+        console.log(
+            "ONLYSMITH: Shared profile views loaded."
+        );
+
+    } catch (error) {
+
+        console.error(
+            "ONLYSMITH profile views error:",
+            error
+        );
+
+    }
+}
+
+
+/* =========================================
+   10. CREATE ELEMENT
 ========================================= */
 
 function createElement(tag, className, text) {
@@ -76,7 +399,7 @@ function createElement(tag, className, text) {
 
 
 /* =========================================
-   5. LOADING
+   11. LOADING
 ========================================= */
 
 function showLoading() {
@@ -100,7 +423,7 @@ function showLoading() {
 
 
 /* =========================================
-   6. EMPTY STATE
+   12. EMPTY STATE
 ========================================= */
 
 function showEmptyState(message) {
@@ -128,7 +451,7 @@ function showEmptyState(message) {
 
 
 /* =========================================
-   7. FREE PHOTO CARD
+   13. FREE PHOTO CARD
 ========================================= */
 
 function createFreePhotoCard(photo) {
@@ -151,6 +474,7 @@ function createFreePhotoCard(photo) {
     image.decoding = "async";
 
     image.addEventListener("error", () => {
+
         imageWrapper.replaceChildren();
 
         imageWrapper.appendChild(
@@ -160,6 +484,7 @@ function createFreePhotoCard(photo) {
                 "Unable to load this photo."
             )
         );
+
     });
 
     const label = createElement(
@@ -221,7 +546,7 @@ function createFreePhotoCard(photo) {
 
 
 /* =========================================
-   8. PREMIUM PREVIEW CARD
+   14. PREMIUM PREVIEW CARD
 ========================================= */
 
 function createPremiumPreviewCard(photo) {
@@ -236,8 +561,8 @@ function createPremiumPreviewCard(photo) {
         "photo-card-image"
     );
 
-    // This is the separate preview URL,
-    // never the original premium image URL.
+    // This is the separate preview URL.
+    // Never use the original premium image URL here.
 
     if (photo.previewUrl) {
 
@@ -251,6 +576,7 @@ function createPremiumPreviewCard(photo) {
         image.className = "premium-preview-image";
 
         image.addEventListener("error", () => {
+
             imageWrapper.replaceChildren();
 
             imageWrapper.appendChild(
@@ -260,6 +586,7 @@ function createPremiumPreviewCard(photo) {
                     "Preview unavailable."
                 )
             );
+
         });
 
         imageWrapper.appendChild(image);
@@ -334,13 +661,9 @@ function createPremiumPreviewCard(photo) {
 
     unlockButton.type = "button";
 
-    // unlockButton.addEventListener("click", () => {
-        // window.location.href = "membership.html";
-    // });
-
     unlockButton.addEventListener("click", () => {
-    window.location.href = "unlock.html";
-   });
+        window.location.href = "unlock.html";
+    });
 
     footer.append(price, unlockButton);
 
@@ -353,7 +676,7 @@ function createPremiumPreviewCard(photo) {
 
 
 /* =========================================
-   9. PHOTO VIEWER
+   15. PHOTO VIEWER
 ========================================= */
 
 function openPhotoViewer(photo) {
@@ -426,7 +749,7 @@ document.addEventListener("keydown", event => {
 
 
 /* =========================================
-   10. RENDER GALLERY
+   16. RENDER GALLERY
 ========================================= */
 
 function renderGallery() {
@@ -458,6 +781,7 @@ function renderGallery() {
             );
 
             visibleCount++;
+
         });
 
     }
@@ -471,6 +795,7 @@ function renderGallery() {
             );
 
             visibleCount++;
+
         });
 
     }
@@ -496,7 +821,7 @@ function renderGallery() {
 
 
 /* =========================================
-   11. PHOTO FILTER BUTTONS
+   17. PHOTO FILTER BUTTONS
 ========================================= */
 
 filterButtons.forEach(button => {
@@ -504,26 +829,34 @@ filterButtons.forEach(button => {
     button.addEventListener("click", () => {
 
         filterButtons.forEach(item => {
+
             item.classList.remove("active");
+            item.setAttribute("aria-pressed", "false");
+
         });
 
         button.classList.add("active");
+        button.setAttribute("aria-pressed", "true");
 
-        currentFilter = button.dataset.filter;
+        currentFilter = button.dataset.filter || "all";
 
         renderGallery();
+
     });
 
 });
 
 
 /* =========================================
-   12. LOAD FREE PHOTOS
+   18. LOAD FREE PHOTOS
 ========================================= */
 
 async function loadFreePhotos() {
 
-    const photosRef = collection(db, "photos");
+    const photosRef = collection(
+        productionDb,
+        "photos"
+    );
 
     const photosQuery = query(
         photosRef,
@@ -539,17 +872,18 @@ async function loadFreePhotos() {
         id: documentSnapshot.id,
         ...documentSnapshot.data()
     }));
+
 }
 
 
 /* =========================================
-   13. LOAD PREMIUM PREVIEWS
+   19. LOAD PREMIUM PREVIEWS
 ========================================= */
 
 async function loadPremiumPreviews() {
 
     const previewsRef = collection(
-        db,
+        productionDb,
         "photoPreviews"
     );
 
@@ -566,11 +900,12 @@ async function loadPremiumPreviews() {
         id: documentSnapshot.id,
         ...documentSnapshot.data()
     }));
+
 }
 
 
 /* =========================================
-   14. LOAD COMPLETE GALLERY
+   20. LOAD COMPLETE GALLERY
 ========================================= */
 
 async function loadPhotos() {
@@ -581,9 +916,7 @@ async function loadPhotos() {
 
     try {
 
-        // Load both collections independently.
-        // This allows us to identify which query fails.
-
+        // Load free photos independently.
         const freeResult = await loadFreePhotos();
 
         freePhotos = freeResult;
@@ -593,6 +926,7 @@ async function loadPhotos() {
             freePhotos.length
         );
 
+        // Load premium previews independently.
         const premiumResult = await loadPremiumPreviews();
 
         premiumPreviews = premiumResult;
@@ -614,6 +948,7 @@ async function loadPhotos() {
         photosGrid.replaceChildren();
 
         if (photosEmpty) {
+
             photosEmpty.hidden = false;
 
             const heading = photosEmpty.querySelector("h3");
@@ -624,11 +959,14 @@ async function loadPhotos() {
             }
 
             if (paragraph) {
+
                 paragraph.textContent =
                     error.code === "permission-denied"
                         ? "Gallery access was denied. Please check Firestore security rules."
                         : "Unable to load photos. Please refresh the page.";
+
             }
+
         }
 
     }
@@ -637,14 +975,23 @@ async function loadPhotos() {
 
 
 /* =========================================
-   15. INITIALIZE GALLERY
+   21. START PHOTOS PAGE
 ========================================= */
+
+// These run independently so a statistics
+// request failure does not stop the gallery.
 
 loadPhotos();
 
+initializeLikes();
+
+initializeFollow();
+
+initializeProfileViews();
+
 
 /* =========================================
-   16. PAGE CLEANUP
+   22. PAGE CLEANUP
 ========================================= */
 
 window.addEventListener("pagehide", () => {
